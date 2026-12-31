@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>KIP operator screen</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#fff,#23282d);--ink:light-dark(#111,#f2f4f5);
+--soft:light-dark(#59636b,#a3adb5);--line:light-dark(#c3cad0,#3b434a);--red:#e8251a;--on:light-dark(#111,#f2f4f5);--onink:light-dark(#fff,#111);
+--k1:light-dark(#0a62c9,#6fb0ff);--k2:light-dark(#a34a00,#ffa65c);--k3:light-dark(#7a2fb0,#cf9bff)}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Inter,system-ui,sans-serif}
+button,input,textarea{font:inherit;color:inherit}button{cursor:pointer;min-height:44px;border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:6px 14px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--k1);outline-offset:2px}button:disabled{opacity:.4;cursor:default}
+header{position:sticky;top:0;z-index:2;background:var(--bg);display:flex;gap:12px;align-items:center;padding:12px 16px;flex-wrap:wrap}
+h1{font-size:20px;margin:0 auto 0 0;font-weight:600}h2{font-size:16px;margin:0 0 10px;font-weight:600}
+#stop{background:var(--red);color:#fff;border-color:var(--red);font-size:22px;font-weight:700;min-height:60px;padding:0 36px}
+#go{font-size:18px;font-weight:600;min-height:60px;padding:0 24px;background:var(--on);color:var(--onink)}
+main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px;padding:0 16px 20px}
+section{background:var(--panel);border-radius:8px;padding:16px}.wide{grid-column:1/-1}
+#robots{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;background:none;padding:0}
+.r{background:var(--panel);border-radius:8px;padding:14px 16px;display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center}
+.r b{font-size:18px}.r .s::before{content:"";display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;background:var(--dot)}
+.r .w{grid-column:1/-1;font-size:14px;color:var(--soft)}.r.problem .w,.r.lost .w{color:light-dark(#b3130a,#ff8a80)}
+.set{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}.set button[aria-pressed=true]{background:var(--on);color:var(--onink);border-color:var(--on)}
+label{display:grid;grid-template-columns:7.5em 1fr 4.5em;gap:10px;align-items:center;min-height:44px}output{text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--on)}
+svg{width:100%;display:block;background:light-dark(#eef1f3,#1b1f23);border-radius:6px;touch-action:none;cursor:crosshair}
+.row{display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap}.row h2{margin:0 auto 0 0}
+#hint{font-size:14px;color:var(--soft);margin:8px 0 0}
+form{display:flex;gap:8px;margin-bottom:10px}form input{flex:1;border:1px solid var(--line);background:none;border-radius:6px;padding:6px 12px;min-height:44px}
+#log{max-height:260px;overflow:auto;font-size:14px;font-variant-numeric:tabular-nums}#log div{padding:3px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+#bad{display:none;background:var(--red);color:#fff;padding:12px 16px;font-weight:600}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
+<div id="bad" role="alert"></div>
+<header><h1>KIP operator screen</h1><button id="go">Start all</button><button id="stop">STOP ALL (Esc)</button></header>
+<main>
+<div id="robots" class="wide"></div>
+<section><h2>Behaviour</h2><div class="set" id="behaviour"></div><h2>Together or not</h2><div class="set" id="coordination"></div><div id="sliders"></div></section>
+<section><div class="row"><h2>Room, seen from above</h2><button id="arrange" aria-pressed="false">Arrange robots</button></div>
+<svg id="map" viewBox="-3.4 -3.4 6.8 6.8" role="img" aria-label="Map of the room"></svg><p id="hint"></p></section>
+<section class="wide"><h2>Log <span id="file" style="font-weight:400;color:var(--soft)"></span></h2>
+<form id="note"><input id="text" placeholder="Write a note into the log, such as: person entered" maxlength="500"><button>Add note</button></form><div id="log"></div></section>
+</main>
+<script>{
+const $=id=>document.getElementById(id), NS='http://www.w3.org/2000/svg';
+const BEHAVIOURS={still:'Still',breathing:'Breathing',scanning:'Scanning the room','each-other':'Turning to each other',glancing:'Glancing at the person',nodding:'Nodding to the person'};
+const TOGETHER={together:'Together',wave:'Wave',independent:'Independent'};
+const SLIDERS=[['size','Size',20,160,5,v=>v+' %'],['speed','Speed',.5,2,.05,v=>v.toFixed(2)+' ×'],['interval','Interval',3,20,.5,v=>v+' s'],['delay','Wave delay',.1,2,.1,v=>v.toFixed(1)+' s']];
+const STATES={off:['Ready, motors off','#8b959d'],starting:['Getting into position','#e0a100'],moving:['Moving','#1fa34a'],problem:['Stopped: problem','#e8251a'],unready:['Not ready','#e0a100'],lost:['Not connected','#e8251a']};
+const COLOR={kip1o:'var(--k1)',kip2o:'var(--k2)',kip3o:'var(--k3)'};
+let now=null, arrange=false, drag=null, held={};
+const el=(tag,props={},...kids)=>{const e=document.createElement(tag);Object.assign(e,props);e.append(...kids);return e};
+async function send(c){try{const r=await fetch('/command',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)});
+  if(!r.ok)bad('Not done: '+(await r.json()).error);else look()}catch{bad('The program on the laptop has stopped. If robots still move, unplug them.')}}
+function bad(t){$('bad').textContent=t;$('bad').style.display=t?'block':'none'}
+const stopAll=()=>send({do:'stop'});
+$('stop').onclick=stopAll;$('go').onclick=()=>send({do:'start'});
+addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();stopAll()}});
+for(const [id,all] of [['behaviour',BEHAVIOURS],['coordination',TOGETHER]])for(const [k,t] of Object.entries(all)){const b=el('button',{textContent:t,onclick:()=>send({do:'set',[id]:k})});b.dataset.k=k;$(id).append(b)}
+for(const [k,t,min,max,step,show] of SLIDERS){const i=el('input',{type:'range',id:k,min,max,step}),o=el('output');
+  i.oninput=()=>{held[k]=Date.now();o.textContent=show(+i.value)};i.onchange=()=>send({do:'set',[k]:+i.value});i.show=v=>{i.value=v;o.textContent=show(+v)};$('sliders').append(el('label',{},t,i,o))}
+$('arrange').onclick=()=>{arrange=!arrange;$('arrange').setAttribute('aria-pressed',arrange);$('arrange').textContent=arrange?'Done arranging':'Arrange robots';draw()};
+$('note').onsubmit=e=>{e.preventDefault();const t=$('text').value.trim();if(t)send({do:'note',text:t});$('text').value=''};
+function robots(){const box=$('robots');for(const [n,r] of Object.entries(now.robots)){let c=$('r-'+n);
+  if(!c){c=el('div',{id:'r-'+n});c.name=el('b',{textContent:n});c.name.style.color=COLOR[n];c.btn=el('button',{});c.st=el('span',{className:'s'});c.w=el('span',{className:'w'});c.append(c.name,c.btn,c.st,c.w);box.append(c)}
+  const [t,dot]=STATES[r.state];c.className='r '+r.state;c.st.textContent=t;c.st.style.setProperty('--dot',dot);
+  const act=r.run?'stop':'start';c.btn.textContent=r.run?'Stop':'Start';c.btn.disabled=!r.run&&!['off','problem'].includes(r.state);c.btn.onclick=()=>send({do:act,robots:[n]});c.btn.setAttribute('aria-label',(r.run?'Stop ':'Start ')+n);
+  c.w.textContent=r.state==='lost'?r.why||'Check its power and Wi-Fi. In the window where you started this, type r and press Enter.':r.why||(r.yaw==null?'':`Turned ${Math.abs(r.yaw).toFixed(0)}° ${r.yaw>=0?'left':'right'}, ${r.temp} °C`)}
+  const any=Object.values(now.robots).some(r=>!r.run&&['off','problem'].includes(r.state));$('go').disabled=!any}
+const S=(tag,a,p)=>{const e=document.createElementNS(NS,tag);for(const k in a)e.setAttribute(k,a[k]);p.append(e);return e};
+function draw(){const m=$('map');m.replaceChildren();if(!now)return;
+  for(let i=-3;i<=3;i++){S('line',{x1:i,x2:i,y1:-3.4,y2:3.4,stroke:'var(--line)','stroke-width':.01},m);S('line',{y1:i,y2:i,x1:-3.4,x2:3.4,stroke:'var(--line)','stroke-width':.01},m)}
+  const rad=d=>d*Math.PI/180;
+  for(const [n,p0] of Object.entries(now.room.robots)){const p=drag?.n===n?drag.p:p0,r=now.robots[n],c=COLOR[n]||'var(--ink)',live=r&&r.yaw!=null&&r.state!=='lost';
+    const a=rad(p.facing+(live?r.yaw:0)),g=S('g',{opacity:r?1:.35},m),x=p.x,y=-p.y;
+    S('path',{d:`M${x} ${y}L${x+.9*Math.cos(a-.3)} ${y-.9*Math.sin(a-.3)}A.9 .9 0 0 0 ${x+.9*Math.cos(a+.3)} ${y-.9*Math.sin(a+.3)}Z`,fill:c,opacity:.28},g);
+    const b=S('circle',{cx:x,cy:y,r:.2,fill:c},g);const t=S('text',{x,y:y+.5,'text-anchor':'middle','font-size':.24,fill:'var(--ink)'},g);t.textContent=n;
+    if(arrange){b.style.cursor='grab';b.onpointerdown=e=>grab(e,n,p0,'move');const f=rad(p.facing),h=S('circle',{cx:x+.62*Math.cos(f),cy:y-.62*Math.sin(f),r:.13,fill:'var(--panel)',stroke:c,'stroke-width':.05},g);h.style.cursor='grab';h.onpointerdown=e=>grab(e,n,p0,'turn')}}
+  const [px,py]=now.settings.person||[now.room.person.x,now.room.person.y];S('circle',{cx:px,cy:-py-.13,r:.12,fill:'var(--ink)'},m);S('path',{d:`M${px-.2} ${-py+.24}a.2 .2 0 0 1 .4 0z`,fill:'var(--ink)'},m);
+  const t=S('text',{x:px,y:-py+.5,'text-anchor':'middle','font-size':.24,fill:'var(--ink)'},m);t.textContent='person';
+  $('hint').textContent=arrange?'Drag a robot to where it stands. Drag its small ring to where its front points. Saved for next time.':'Click where the person is. One square is a metre.'}
+const at=e=>{const m=$('map'),q=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.getScreenCTM().inverse());const c=v=>Math.max(-3.3,Math.min(3.3,v));return[c(q.x),c(-q.y)]};
+function grab(e,n,p,kind){e.stopPropagation();e.preventDefault();drag={n,p:{...p},kind};$('map').setPointerCapture(e.pointerId)}
+$('map').onpointermove=e=>{if(!drag)return;const[x,y]=at(e);drag.p=drag.kind==='move'?{...drag.p,x,y}:{...drag.p,facing:Math.round(Math.atan2(y-drag.p.y,x-drag.p.x)*180/Math.PI)};draw()};
+$('map').onpointerup=async()=>{if(!drag)return;const d=drag;await send({do:'place',robot:d.n,...d.p});now.room.robots[d.n]=d.p;drag=null;draw()};
+$('map').onpointerdown=e=>{if(!arrange){const[x,y]=at(e);send({do:'person',x,y})}};
+async function look(){let s;try{s=await(await fetch('/state')).json()}catch{bad('The program on the laptop has stopped. If robots still move, unplug them.');return}
+  now=s;const urgent=Object.entries(s.robots).filter(([,r])=>r.state==='problem'&&/unplug/.test(r.why)).map(([n,r])=>n+': '+r.why);bad(urgent.join('  '));
+  robots();for(const id of ['behaviour','coordination'])for(const b of $(id).children)b.setAttribute('aria-pressed',b.dataset.k===s.settings[id]);
+  for(const [k] of SLIDERS)if(!(Date.now()-held[k]<1500))$(k).show(s.settings[k]);
+  if(!drag)draw();document.querySelector('h1').textContent='KIP operator screen'+(s.pretend?' (pretend robots)':'');$('file').textContent=s.file;
+  $('log').replaceChildren(...s.log.map(l=>el('div',{textContent:[l.time,l.robot,l.event,l.details].filter(Boolean).join('  ')})))}
+look();setInterval(look,300);
+}</script></body></html>

@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+# Made on the operator computer while it runs
+/logs/
+/room.json
+.motors.lock

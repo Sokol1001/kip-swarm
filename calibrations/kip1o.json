@@ -1,0 +1,31 @@
+{
+  "version": 2,
+  "robot": "kip1o",
+  "turn": {
+    "zero": 401,
+    "sign": 1,
+    "low_deg": -100.7,
+    "high_deg": 113.4
+  },
+  "bow": {
+    "zero": 2512,
+    "sign": -1,
+    "low_deg": 5,
+    "high_deg": 159.3
+  },
+  "measured": {
+    "note": "2026-12-28 by hand, two rounds: turn reached -858..1314, then -144..1805; body 643..2512"
+  },
+  "corrects": {
+    "turn": {
+      "zero": 401,
+      "lowest": -144,
+      "highest": 1805
+    },
+    "bow": {
+      "zero": 1929,
+      "lowest": 643,
+      "highest": 2512
+    }
+  }
+}

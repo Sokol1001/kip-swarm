@@ -1,0 +1,22 @@
+{
+  "version": 2,
+  "robot": "kip2o",
+  "turn": {
+    "zero": 2040,
+    "sign": 1,
+    "low_deg": -87.4,
+    "high_deg": 84.4
+  },
+  "bow": {
+    "zero": 2640,
+    "sign": -1,
+    "low_deg": 5,
+    "high_deg": 124.7
+  },
+  "measured": {
+    "note": "2026-12-28 by hand, two rounds: body 1164..2640. 2640 is the low end: with 1164 it moved opposite to the others (2026-12-29)"
+  },
+  "corrects": {
+    "note": "2026-12-28 by hand, two rounds; corrected from the photos of kip3o: 1164 is the low end"
+  }
+}

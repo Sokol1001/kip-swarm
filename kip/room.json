@@ -1,0 +1,9 @@
+{
+  "about": "Seen from above, in metres. x = right, y = up the map. facing = degrees, 0 = right, 90 = up, -90 = down.",
+  "robots": {
+    "kip1o": {"x": -1.18, "y": -0.24, "facing": -8},
+    "kip2o": {"x": -1.74, "y": 2.13, "facing": -26},
+    "kip3o": {"x": 1.87, "y": 1.39, "facing": -169}
+  },
+  "person": {"x": 0, "y": -1.72}
+}
